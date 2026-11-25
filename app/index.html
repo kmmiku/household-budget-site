@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NestEgg — Household Budget Planner</title>
+<meta name="description" content="NestEgg helps your household plan spending, track every transaction, stick to budgets and reach savings goals.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230f766e'/%3E%3Cpath d='M16 8c-4.5 3.2-7 5.6-7 9.2A7 7 0 0 0 23 17.2C23 13.6 20.5 11.2 16 8z' fill='%23fbbf24'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="15" fill="#0f766e"/><path d="M16 8c-4.5 3.2-7 5.6-7 9.2A7 7 0 0 0 23 17.2C23 13.6 20.5 11.2 16 8z" fill="#fbbf24"/><circle cx="16" cy="18" r="2.4" fill="#fff7ed"/></svg>
+    </span>
+    <span class="brand-name">NestEgg</span>
+    <span class="brand-sub">Household Budget Planner</span>
+  </a>
+  <nav class="mainnav" aria-label="Main">
+    <a href="#/" data-nav="dashboard">Dashboard</a>
+    <a href="#/transactions" data-nav="transactions">Transactions</a>
+    <a href="#/budgets" data-nav="budgets">Budgets</a>
+    <a href="#/goals" data-nav="goals">Goals</a>
+    <a href="#/reports" data-nav="reports">Reports</a>
+    <a href="#/settings" data-nav="settings">Settings</a>
+  </nav>
+  <div class="topbar-month">
+    <button id="prev-month" type="button" aria-label="Previous month"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2 4 8l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <span id="current-month-label">November 2026</span>
+    <button id="next-month" type="button" aria-label="Next month"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</header>
+<main id="app"></main>
+<footer class="site-footer">
+  <p>NestEgg keeps your household budget in one place: plan it, track it, and watch your savings grow. All data stays in your browser.</p>
+  <p><a href="#/">Dashboard</a> · <a href="#/transactions">Transactions</a> · <a href="#/budgets">Budgets</a> · <a href="#/goals">Goals</a> · <a href="#/reports">Reports</a> · <a href="#/settings">Settings</a></p>
+</footer>
+</body>
+</html>
