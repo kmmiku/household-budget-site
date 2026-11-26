@@ -1,4 +1,7 @@
 <!doctype html>
+<!-- NestEgg shell: top bar (brand, nav, month switcher), the #app mount where
+     the router renders each page, and the footer. Everything else is built
+     by main.js and views.js from the store. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -13,7 +16,11 @@
 <header class="topbar">
   <a class="brand" href="#/">
     <span class="brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="30" height="30"><circle cx="16" cy="16" r="15" fill="#0f766e"/><path d="M16 8c-4.5 3.2-7 5.6-7 9.2A7 7 0 0 0 23 17.2C23 13.6 20.5 11.2 16 8z" fill="#fbbf24"/><circle cx="16" cy="18" r="2.4" fill="#fff7ed"/></svg>
+      <svg viewBox="0 0 32 32" width="30" height="30">
+        <circle cx="16" cy="16" r="15" fill="#0f766e"/>
+        <path d="M16 8c-4.5 3.2-7 5.6-7 9.2A7 7 0 0 0 23 17.2C23 13.6 20.5 11.2 16 8z" fill="#fbbf24"/>
+        <circle cx="16" cy="18" r="2.4" fill="#fff7ed"/>
+      </svg>
     </span>
     <span class="brand-name">NestEgg</span>
     <span class="brand-sub">Household Budget Planner</span>
@@ -27,9 +34,13 @@
     <a href="#/settings" data-nav="settings">Settings</a>
   </nav>
   <div class="topbar-month">
-    <button id="prev-month" type="button" aria-label="Previous month"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2 4 8l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="prev-month" type="button" aria-label="Previous month">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2 4 8l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
     <span id="current-month-label">November 2026</span>
-    <button id="next-month" type="button" aria-label="Next month"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="next-month" type="button" aria-label="Next month">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
   </div>
 </header>
 <main id="app"></main>

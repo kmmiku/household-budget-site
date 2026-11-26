@@ -1,5 +1,7 @@
-// NestEgg — hash router and all the wiring. One render from the store on every
-// change, so the dashboard, budgets, goals and reports can never disagree.
+// NestEgg app shell — hash routing, one delegated event layer, and the
+// month switcher. Pages themselves live in views.js; this file only wires
+// them up and keeps the shared state (current month, transaction filters,
+// which transaction is being edited) in one place.
 //
 //   #/                dashboard
 //   #/transactions    transactions (add, edit, delete, filter, search)
@@ -8,8 +10,8 @@
 //   #/reports         six-month income vs expenses
 //   #/settings        household, categories, data
 //
-// window.__shotReady is false while a page renders and true once it is on screen,
-// so a screenshot script knows when to capture.
+// window.__shotReady is false while a page renders and true once it is on
+// screen, so a screenshot script knows when to capture.
 
 import { DATA_MONTHS, allCategories, categoryById, monthLabel, resetData, save, state, uid } from './store.js';
 import { budgetsPage, dashboard, goalsPage, missing, reportsPage, settingsPage, transactionsPage } from './views.js';
@@ -19,55 +21,53 @@ const monthLabelEl = document.getElementById('current-month-label');
 const prevBtn = document.getElementById('prev-month');
 const nextBtn = document.getElementById('next-month');
 
+// Route name -> [document title, page function]. The dashboard is the empty route.
+const PAGES = {
+  dashboard: ['Dashboard', dashboard],
+  transactions: ['Transactions', (month) => transactionsPage(month, filters, editingId)],
+  budgets: ['Budgets', budgetsPage],
+  goals: ['Savings Goals', goalsPage],
+  reports: ['Reports', reportsPage],
+  settings: ['Settings', settingsPage],
+};
+const KNOWN_ROUTES = Object.keys(PAGES).filter((r) => r !== 'dashboard');
+
 const filters = { q: '', cat: '', kind: '' };
+// Id of the transaction being edited, or null when the form is for a new one.
 let editingId = null;
 
 function currentRoute() {
-  const hash = location.hash || '#/';
-  const path = hash.replace(/^#/, '') || '/';
+  const path = (location.hash || '#/').replace(/^#/, '') || '/';
   if (path === '/' || path === '') return 'dashboard';
   const name = path.replace(/^\//, '').split('/')[0];
-  return ['transactions', 'budgets', 'goals', 'reports', 'settings'].includes(name) ? name : 'missing';
+  return KNOWN_ROUTES.includes(name) ? name : 'missing';
 }
 
 function render() {
   window.__shotReady = false;
   const month = state.month ?? '2026-11';
   const route = currentRoute();
-  document.querySelectorAll('[data-nav]').forEach((a) => {
-    a.classList.toggle('active', a.dataset.nav === route);
-  });
+  for (const link of document.querySelectorAll('[data-nav]')) {
+    link.classList.toggle('active', link.dataset.nav === route);
+  }
   monthLabelEl.textContent = monthLabel(month);
   const idx = DATA_MONTHS.indexOf(month);
   prevBtn.disabled = idx <= 0;
   nextBtn.disabled = idx >= DATA_MONTHS.length - 1;
 
-  if (route === 'dashboard') {
-    document.title = `Dashboard · NestEgg`;
-    app.innerHTML = dashboard(month);
-  } else if (route === 'transactions') {
-    document.title = `Transactions · NestEgg`;
-    app.innerHTML = transactionsPage(month, filters, editingId);
-  } else if (route === 'budgets') {
-    document.title = `Budgets · NestEgg`;
-    app.innerHTML = budgetsPage(month);
-  } else if (route === 'goals') {
-    document.title = `Savings Goals · NestEgg`;
-    app.innerHTML = goalsPage();
-  } else if (route === 'reports') {
-    document.title = `Reports · NestEgg`;
-    app.innerHTML = reportsPage(month);
-  } else if (route === 'settings') {
-    document.title = `Settings · NestEgg`;
-    app.innerHTML = settingsPage();
+  const page = PAGES[route];
+  if (page) {
+    document.title = `${page[0]} · NestEgg`;
+    app.innerHTML = page[1](month);
   } else {
-    document.title = `Not found · NestEgg`;
+    document.title = 'Not found · NestEgg';
     app.innerHTML = missing();
   }
   window.scrollTo(0, 0);
   window.__shotReady = true;
 }
 
+// Move to another month in the seed data and remember it.
 function setMonth(month) {
   state.month = month;
   save();
@@ -92,6 +92,7 @@ window.addEventListener('hashchange', () => {
 
 app.addEventListener('input', (event) => {
   const el = event.target;
+  // Live search: re-render on each keystroke, then put the caret back.
   if (el.id === 'f-q') {
     filters.q = el.value;
     const pos = el.selectionStart;
@@ -101,32 +102,47 @@ app.addEventListener('input', (event) => {
       again.focus();
       again.setSelectionRange(pos, pos);
     }
+    return;
   }
   if (el.id === 'f-cat') {
     filters.cat = el.value;
     render();
+    return;
   }
   if (el.id === 'f-kind') {
     filters.kind = el.value;
     render();
+    return;
   }
   if (el.dataset.budget) {
-    const value = Math.max(0, Number(el.value) || 0);
-    state.budgets[el.dataset.budget] = value;
+    // Budget amount typed: keep the value, re-render only when the field
+    // loses focus (the 'change' event below), so typing stays smooth.
+    state.budgets[el.dataset.budget] = Math.max(0, Number(el.value) || 0);
     save();
-    // Do not re-render on every keystroke: the bar below is updated on change.
   }
 });
 
 app.addEventListener('change', (event) => {
-  const el = event.target;
-  if (el.dataset.budget) {
-    render();
-  }
-  if (el.dataset.customAmount) {
-    // Custom contribution amount typed; applied by the Add button beside it.
-  }
+  if (event.target.dataset.budget) render();
 });
+
+// A savings contribution (fixed button or custom amount) is also a
+// transaction, so the dashboard and reports move with the goal.
+function contribute(goalId, amount) {
+  const goal = state.goals.find((g) => g.id === goalId);
+  if (!goal || !(amount > 0)) return false;
+  goal.saved = Math.min(goal.target, goal.saved + amount);
+  state.transactions.push({
+    id: uid('t'),
+    date: `${state.month ?? '2026-11'}-25`,
+    desc: `Transfer — ${goal.name}`,
+    cat: 'savings',
+    amount: -amount,
+  });
+  save();
+  render();
+  return true;
+}
 
 app.addEventListener('click', (event) => {
   const el = event.target.closest('button');
@@ -165,48 +181,21 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (el.dataset.contribute) {
-    const goal = state.goals.find((g) => g.id === el.dataset.contribute);
-    const amount = Number(el.dataset.amount) || 0;
-    if (goal && amount > 0) {
-      goal.saved = Math.min(goal.target, goal.saved + amount);
-      state.transactions.push({
-        id: uid('t'),
-        date: `${state.month ?? '2026-11'}-25`,
-        desc: `Transfer — ${goal.name}`,
-        cat: 'savings',
-        amount: -amount,
-      });
-      save();
-      render();
-    }
+    contribute(el.dataset.contribute, Number(el.dataset.amount) || 0);
     return;
   }
   if (el.dataset.contributeCustom) {
-    const goal = state.goals.find((g) => g.id === el.dataset.contributeCustom);
     const input = document.querySelector(`[data-custom-amount="${el.dataset.contributeCustom}"]`);
     const amount = input ? Number(input.value) || 0 : 0;
-    if (goal && amount > 0) {
-      goal.saved = Math.min(goal.target, goal.saved + amount);
-      state.transactions.push({
-        id: uid('t'),
-        date: `${state.month ?? '2026-11'}-25`,
-        desc: `Transfer — ${goal.name}`,
-        cat: 'savings',
-        amount: -amount,
-      });
-      save();
-      render();
-    } else if (input) {
-      input.focus();
-    }
+    if (!contribute(el.dataset.contributeCustom, amount) && input) input.focus();
     return;
   }
   if (el.dataset.delCat) {
     const cat = categoryById(el.dataset.delCat);
     if (cat && window.confirm(`Remove the "${cat.label}" category? Its transactions stay, filed under Miscellaneous.`)) {
-      state.transactions.forEach((t) => {
+      for (const t of state.transactions) {
         if (t.cat === cat.id) t.cat = 'misc';
-      });
+      }
       state.customCategories = state.customCategories.filter((c) => c.id !== cat.id);
       delete state.budgets[cat.id];
       save();
@@ -233,22 +222,21 @@ app.addEventListener('click', (event) => {
       editingId = null;
       render();
     }
-    return;
   }
 });
 
 app.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
-  // NB: form.id is shadowed by a control named "id", so read the attribute.
+  // NB: form.id is shadowed by the hidden control named "id", so read the attribute.
   const formId = form.getAttribute('id');
   const data = new FormData(form);
 
   if (formId === 'tx-form') {
     const amount = Math.abs(Number(data.get('amount')) || 0);
+    if (!amount) return;
     const kind = data.get('kind');
     const id = data.get('id');
-    if (!amount) return;
     const record = {
       id: id || uid('t'),
       date: String(data.get('date')),
@@ -291,7 +279,8 @@ app.addEventListener('submit', (event) => {
     const label = String(data.get('label')).trim();
     const budget = Math.max(0, Number(data.get('budget')) || 0);
     if (!label) return;
-    const id = `custom-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || uid('c')}`;
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const id = `custom-${slug || uid('c')}`;
     if (allCategories().some((c) => c.id === id)) return;
     state.customCategories.push({ id, label, color: '#57534e', budget, custom: true });
     state.budgets[id] = budget;

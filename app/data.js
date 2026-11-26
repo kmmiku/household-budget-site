@@ -1,6 +1,9 @@
 // NestEgg seed data — the Alvarez household, November 2026.
-// Every figure is written out here, so the site works with no network and no server.
-// Amounts are in US dollars. Expenses are negative, income is positive.
+//
+// The whole example lives here as plain values, so the planner works with no
+// server and no network at all. Money is in US dollars; spending is negative,
+// income is positive. Compact rows below are expanded into records by the
+// small builders at the bottom of this file.
 
 export const HOUSEHOLD = {
   name: 'The Alvarez Family',
@@ -10,18 +13,24 @@ export const HOUSEHOLD = {
   month: '2026-11',
 };
 
+// One helper per record shape, so the tables underneath stay short.
+const cat = (id, label, color, budget) => ({ id, label, color, budget });
+const goal = (id, name, note, target, saved, targetDate) => ({ id, name, note, target, saved, targetDate });
+const bill = (name, amount, day, autopay) => ({ name, amount, day, autopay });
+const monthTotal = (month, label, income, expenses) => ({ month, label, income, expenses });
+
 export const CATEGORIES = [
-  { id: 'housing', label: 'Housing', color: '#2563eb', budget: 1850 },
-  { id: 'groceries', label: 'Groceries', color: '#16a34a', budget: 720 },
-  { id: 'utilities', label: 'Utilities', color: '#4f46e5', budget: 310 },
-  { id: 'transport', label: 'Transport', color: '#ea580c', budget: 420 },
-  { id: 'dining', label: 'Dining Out', color: '#db2777', budget: 260 },
-  { id: 'entertainment', label: 'Entertainment', color: '#7c3aed', budget: 150 },
-  { id: 'health', label: 'Health', color: '#0891b2', budget: 180 },
-  { id: 'shopping', label: 'Shopping', color: '#ca8a04', budget: 300 },
-  { id: 'kids', label: 'Kids & School', color: '#dc2626', budget: 340 },
-  { id: 'savings', label: 'Savings', color: '#0f766e', budget: 1200 },
-  { id: 'misc', label: 'Miscellaneous', color: '#78716c', budget: 120 },
+  cat('housing', 'Housing', '#2563eb', 1850),
+  cat('groceries', 'Groceries', '#16a34a', 720),
+  cat('utilities', 'Utilities', '#4f46e5', 310),
+  cat('transport', 'Transport', '#ea580c', 420),
+  cat('dining', 'Dining Out', '#db2777', 260),
+  cat('entertainment', 'Entertainment', '#7c3aed', 150),
+  cat('health', 'Health', '#0891b2', 180),
+  cat('shopping', 'Shopping', '#ca8a04', 300),
+  cat('kids', 'Kids & School', '#dc2626', 340),
+  cat('savings', 'Savings', '#0f766e', 1200),
+  cat('misc', 'Miscellaneous', '#78716c', 120),
 ];
 
 export const INCOME_CATEGORY = { id: 'income', label: 'Income', color: '#15803d' };
@@ -31,113 +40,103 @@ export const MONTHLY_INCOME = [
   { source: 'Daniel Alvarez — freelance design', amount: 2600, day: 15 },
 ];
 
-// Monthly totals for the five full months before November, used by the Reports chart.
+// Full months before November, for the Reports chart.
 export const MONTHLY_TOTALS = [
-  { month: '2026-06', label: 'Jun', income: 6400, expenses: 5120 },
-  { month: '2026-07', label: 'Jul', income: 6400, expenses: 5480 },
-  { month: '2026-08', label: 'Aug', income: 6400, expenses: 5940 },
-  { month: '2026-09', label: 'Sep', income: 6400, expenses: 5210 },
-  { month: '2026-10', label: 'Oct', income: 6400, expenses: 5330 },
+  monthTotal('2026-06', 'Jun', 6400, 5120),
+  monthTotal('2026-07', 'Jul', 6400, 5480),
+  monthTotal('2026-08', 'Aug', 6400, 5940),
+  monthTotal('2026-09', 'Sep', 6400, 5210),
+  monthTotal('2026-10', 'Oct', 6400, 5330),
 ];
 
 export const GOALS = [
-  {
-    id: 'emergency',
-    name: 'Emergency Fund',
-    note: 'Three months of essential expenses, kept in a high-yield savings account.',
-    target: 10000,
-    saved: 7450,
-    targetDate: '2027-06-30',
-  },
-  {
-    id: 'vacation',
-    name: 'Family Vacation — Oregon Coast',
-    note: 'A week at the coast next summer: rental, food and gas.',
-    target: 3500,
-    saved: 1980,
-    targetDate: '2027-07-15',
-  },
-  {
-    id: 'car',
-    name: 'New Car — replace the 2012 Civic',
-    note: 'Saving for a reliable used car before the Civic gives up.',
-    target: 12000,
-    saved: 3200,
-    targetDate: '2028-03-01',
-  },
-  {
-    id: 'college',
-    name: "Kids' College Fund",
-    note: 'Monthly transfers into the 529 plans for Sofia and Leo.',
-    target: 25000,
-    saved: 5600,
-    targetDate: '2030-09-01',
-  },
+  goal('emergency', 'Emergency Fund', 'Three months of essential expenses, kept in a high-yield savings account.', 10000, 7450, '2027-06-30'),
+  goal('vacation', 'Family Vacation — Oregon Coast', 'A week at the coast next summer: rental, food and gas.', 3500, 1980, '2027-07-15'),
+  goal('car', 'New Car — replace the 2012 Civic', 'Saving for a reliable used car before the Civic gives up.', 12000, 3200, '2028-03-01'),
+  goal('college', "Kids' College Fund", 'Monthly transfers into the 529 plans for Sofia and Leo.', 25000, 5600, '2030-09-01'),
 ];
 
 export const BILLS = [
-  { name: 'Rent — Maple Court Apartments', amount: 1850, day: 1, autopay: true },
-  { name: 'Gym — FitLife', amount: 45, day: 5, autopay: true },
-  { name: 'Electric — City Power & Light', amount: 132, day: 12, autopay: false },
-  { name: 'Internet — FiberNet', amount: 79, day: 15, autopay: true },
-  { name: 'Water — City Water', amount: 64, day: 18, autopay: false },
-  { name: 'Car Insurance — SafeDrive', amount: 148, day: 22, autopay: true },
-  { name: 'Phone — Tello Mobile', amount: 96, day: 25, autopay: true },
+  bill('Rent — Maple Court Apartments', 1850, 1, true),
+  bill('Gym — FitLife', 45, 5, true),
+  bill('Electric — City Power & Light', 132, 12, false),
+  bill('Internet — FiberNet', 79, 15, true),
+  bill('Water — City Water', 64, 18, false),
+  bill('Car Insurance — SafeDrive', 148, 22, true),
+  bill('Phone — Tello Mobile', 96, 25, true),
 ];
 
-export const TRANSACTIONS = [
-  // November 2026
-  { id: 't-nov-01', date: '2026-11-01', desc: 'Rent — Maple Court Apartments', cat: 'housing', amount: -1850.0 },
-  { id: 't-nov-02', date: '2026-11-01', desc: 'Salary — Maya Alvarez, Lincoln High School', cat: 'income', amount: 3800.0 },
-  { id: 't-nov-03', date: '2026-11-02', desc: 'Whole Foods Market', cat: 'groceries', amount: -142.38 },
-  { id: 't-nov-04', date: '2026-11-03', desc: 'Shell — fuel', cat: 'transport', amount: -48.2 },
-  { id: 't-nov-05', date: '2026-11-04', desc: 'Netflix', cat: 'entertainment', amount: -15.49 },
-  { id: 't-nov-06', date: '2026-11-05', desc: 'Gym — FitLife monthly', cat: 'health', amount: -45.0 },
-  { id: 't-nov-07', date: '2026-11-06', desc: "Trader Joe's", cat: 'groceries', amount: -86.54 },
-  { id: 't-nov-08', date: '2026-11-07', desc: 'Chipotle — family dinner', cat: 'dining', amount: -38.75 },
-  { id: 't-nov-09', date: '2026-11-08', desc: 'Amazon — school supplies', cat: 'kids', amount: -64.99 },
-  { id: 't-nov-10', date: '2026-11-09', desc: 'Electric — City Power & Light', cat: 'utilities', amount: -132.4 },
-  { id: 't-nov-11', date: '2026-11-10', desc: 'Uber — airport ride', cat: 'transport', amount: -28.6 },
-  { id: 't-nov-12', date: '2026-11-11', desc: 'Costco — bulk groceries', cat: 'groceries', amount: -214.75 },
-  { id: 't-nov-13', date: '2026-11-12', desc: 'Pharmacy — CVS', cat: 'health', amount: -32.18 },
-  { id: 't-nov-14', date: '2026-11-13', desc: 'Internet — FiberNet', cat: 'utilities', amount: -79.0 },
-  { id: 't-nov-15', date: '2026-11-14', desc: "Pizza night — Domino's", cat: 'dining', amount: -27.9 },
-  { id: 't-nov-16', date: '2026-11-15', desc: 'Salary — Daniel Alvarez, freelance design', cat: 'income', amount: 2600.0 },
-  { id: 't-nov-17', date: '2026-11-15', desc: 'Transfer — Emergency fund', cat: 'savings', amount: -600.0 },
-  { id: 't-nov-18', date: '2026-11-16', desc: 'Whole Foods Market', cat: 'groceries', amount: -118.62 },
-  { id: 't-nov-19', date: '2026-11-17', desc: 'Gas — Chevron', cat: 'transport', amount: -41.35 },
-  { id: 't-nov-20', date: '2026-11-18', desc: 'Movie night — AMC', cat: 'entertainment', amount: -34.0 },
-  { id: 't-nov-21', date: '2026-11-19', desc: 'Target — household', cat: 'shopping', amount: -87.43 },
-  { id: 't-nov-22', date: '2026-11-20', desc: 'Water bill — City Water', cat: 'utilities', amount: -64.25 },
-  { id: 't-nov-23', date: '2026-11-21', desc: 'Lunch — Panera Bread', cat: 'dining', amount: -22.4 },
-  { id: 't-nov-24', date: '2026-11-22', desc: 'Car insurance — SafeDrive', cat: 'transport', amount: -148.0 },
-  { id: 't-nov-25', date: '2026-11-22', desc: "Kids' piano lessons", cat: 'kids', amount: -120.0 },
-  { id: 't-nov-26', date: '2026-11-23', desc: 'Transfer — Vacation fund', cat: 'savings', amount: -300.0 },
-  { id: 't-nov-27', date: '2026-11-24', desc: "Trader Joe's", cat: 'groceries', amount: -94.18 },
-  { id: 't-nov-28', date: '2026-11-25', desc: 'Phone — Tello Mobile', cat: 'utilities', amount: -96.0 },
-  { id: 't-nov-29', date: '2026-11-25', desc: 'H&M — winter jackets', cat: 'shopping', amount: -112.6 },
-  { id: 't-nov-30', date: '2026-11-25', desc: 'Farmers market', cat: 'groceries', amount: -38.5 },
-  // October 2026
-  { id: 't-oct-01', date: '2026-10-01', desc: 'Rent — Maple Court Apartments', cat: 'housing', amount: -1850.0 },
-  { id: 't-oct-02', date: '2026-10-01', desc: 'Salary — Maya Alvarez, Lincoln High School', cat: 'income', amount: 3800.0 },
-  { id: 't-oct-03', date: '2026-10-03', desc: 'Whole Foods Market', cat: 'groceries', amount: -156.2 },
-  { id: 't-oct-04', date: '2026-10-05', desc: 'Shell — fuel', cat: 'transport', amount: -52.4 },
-  { id: 't-oct-05', date: '2026-10-06', desc: 'Electric — City Power & Light', cat: 'utilities', amount: -128.9 },
-  { id: 't-oct-06', date: '2026-10-08', desc: "Trader Joe's", cat: 'groceries', amount: -98.33 },
-  { id: 't-oct-07', date: '2026-10-10', desc: 'Costco — bulk groceries', cat: 'groceries', amount: -198.5 },
-  { id: 't-oct-08', date: '2026-10-11', desc: 'AMC — movie night', cat: 'entertainment', amount: -31.5 },
-  { id: 't-oct-09', date: '2026-10-12', desc: 'Internet — FiberNet', cat: 'utilities', amount: -79.0 },
-  { id: 't-oct-10', date: '2026-10-14', desc: 'Target — household', cat: 'shopping', amount: -112.75 },
-  { id: 't-oct-11', date: '2026-10-15', desc: 'Salary — Daniel Alvarez, freelance design', cat: 'income', amount: 2600.0 },
-  { id: 't-oct-12', date: '2026-10-15', desc: 'Transfer — Emergency fund', cat: 'savings', amount: -600.0 },
-  { id: 't-oct-13', date: '2026-10-17', desc: 'Chipotle — family dinner', cat: 'dining', amount: -41.2 },
-  { id: 't-oct-14', date: '2026-10-19', desc: 'Gas — Chevron', cat: 'transport', amount: -44.8 },
-  { id: 't-oct-15', date: '2026-10-21', desc: 'Pharmacy — CVS', cat: 'health', amount: -28.45 },
-  { id: 't-oct-16', date: '2026-10-22', desc: 'Water bill — City Water', cat: 'utilities', amount: -61.8 },
-  { id: 't-oct-17', date: '2026-10-24', desc: "Kids' soccer fees", cat: 'kids', amount: -85.0 },
-  { id: 't-oct-18', date: '2026-10-25', desc: 'Phone — Tello Mobile', cat: 'utilities', amount: -96.0 },
-  { id: 't-oct-19', date: '2026-10-26', desc: 'Whole Foods Market', cat: 'groceries', amount: -131.6 },
-  { id: 't-oct-20', date: '2026-10-28', desc: 'Transfer — Vacation fund', cat: 'savings', amount: -300.0 },
-  { id: 't-oct-21', date: '2026-10-30', desc: 'H&M — fall clothes', cat: 'shopping', amount: -96.4 },
-  { id: 't-oct-22', date: '2026-10-31', desc: 'Halloween — pumpkins & candy', cat: 'misc', amount: -42.75 },
+// Each transaction row: [date, description, category, amount].
+// Rows are listed newest month first, in the order they happened.
+const NOVEMBER = [
+  ['2026-11-01', 'Rent — Maple Court Apartments', 'housing', -1850],
+  ['2026-11-01', 'Salary — Maya Alvarez, Lincoln High School', 'income', 3800],
+  ['2026-11-02', 'Whole Foods Market', 'groceries', -142.38],
+  ['2026-11-03', 'Shell — fuel', 'transport', -48.2],
+  ['2026-11-04', 'Netflix', 'entertainment', -15.49],
+  ['2026-11-05', 'Gym — FitLife monthly', 'health', -45],
+  ['2026-11-06', "Trader Joe's", 'groceries', -86.54],
+  ['2026-11-07', 'Chipotle — family dinner', 'dining', -38.75],
+  ['2026-11-08', 'Amazon — school supplies', 'kids', -64.99],
+  ['2026-11-09', 'Electric — City Power & Light', 'utilities', -132.4],
+  ['2026-11-10', 'Uber — airport ride', 'transport', -28.6],
+  ['2026-11-11', 'Costco — bulk groceries', 'groceries', -214.75],
+  ['2026-11-12', 'Pharmacy — CVS', 'health', -32.18],
+  ['2026-11-13', 'Internet — FiberNet', 'utilities', -79],
+  ['2026-11-14', "Pizza night — Domino's", 'dining', -27.9],
+  ['2026-11-15', 'Salary — Daniel Alvarez, freelance design', 'income', 2600],
+  ['2026-11-15', 'Transfer — Emergency fund', 'savings', -600],
+  ['2026-11-16', 'Whole Foods Market', 'groceries', -118.62],
+  ['2026-11-17', 'Gas — Chevron', 'transport', -41.35],
+  ['2026-11-18', 'Movie night — AMC', 'entertainment', -34],
+  ['2026-11-19', 'Target — household', 'shopping', -87.43],
+  ['2026-11-20', 'Water bill — City Water', 'utilities', -64.25],
+  ['2026-11-21', 'Lunch — Panera Bread', 'dining', -22.4],
+  ['2026-11-22', 'Car insurance — SafeDrive', 'transport', -148],
+  ['2026-11-22', "Kids' piano lessons", 'kids', -120],
+  ['2026-11-23', 'Transfer — Vacation fund', 'savings', -300],
+  ['2026-11-24', "Trader Joe's", 'groceries', -94.18],
+  ['2026-11-25', 'Phone — Tello Mobile', 'utilities', -96],
+  ['2026-11-25', 'H&M — winter jackets', 'shopping', -112.6],
+  ['2026-11-25', 'Farmers market', 'groceries', -38.5],
 ];
+
+const OCTOBER = [
+  ['2026-10-01', 'Rent — Maple Court Apartments', 'housing', -1850],
+  ['2026-10-01', 'Salary — Maya Alvarez, Lincoln High School', 'income', 3800],
+  ['2026-10-03', 'Whole Foods Market', 'groceries', -156.2],
+  ['2026-10-05', 'Shell — fuel', 'transport', -52.4],
+  ['2026-10-06', 'Electric — City Power & Light', 'utilities', -128.9],
+  ['2026-10-08', "Trader Joe's", 'groceries', -98.33],
+  ['2026-10-10', 'Costco — bulk groceries', 'groceries', -198.5],
+  ['2026-10-11', 'AMC — movie night', 'entertainment', -31.5],
+  ['2026-10-12', 'Internet — FiberNet', 'utilities', -79],
+  ['2026-10-14', 'Target — household', 'shopping', -112.75],
+  ['2026-10-15', 'Salary — Daniel Alvarez, freelance design', 'income', 2600],
+  ['2026-10-15', 'Transfer — Emergency fund', 'savings', -600],
+  ['2026-10-17', 'Chipotle — family dinner', 'dining', -41.2],
+  ['2026-10-19', 'Gas — Chevron', 'transport', -44.8],
+  ['2026-10-21', 'Pharmacy — CVS', 'health', -28.45],
+  ['2026-10-22', 'Water bill — City Water', 'utilities', -61.8],
+  ['2026-10-24', "Kids' soccer fees", 'kids', -85],
+  ['2026-10-25', 'Phone — Tello Mobile', 'utilities', -96],
+  ['2026-10-26', 'Whole Foods Market', 'groceries', -131.6],
+  ['2026-10-28', 'Transfer — Vacation fund', 'savings', -300],
+  ['2026-10-30', 'H&M — fall clothes', 'shopping', -96.4],
+  ['2026-10-31', 'Halloween — pumpkins & candy', 'misc', -42.75],
+];
+
+// Expand one month's rows into transaction records. Ids are stable and count
+// up in row order (t-nov-01 … t-nov-30, t-oct-01 … t-oct-22), so a saved
+// state from an earlier visit still matches its rows.
+function expand(rows, tag) {
+  return rows.map(([date, desc, cat, amount], i) => ({
+    id: `t-${tag}-${String(i + 1).padStart(2, '0')}`,
+    date,
+    desc,
+    cat,
+    amount,
+  }));
+}
+
+export const TRANSACTIONS = [...expand(NOVEMBER, 'nov'), ...expand(OCTOBER, 'oct')];

@@ -1,25 +1,27 @@
-// NestEgg store — the household's data, kept in memory and saved to localStorage.
-// Everything the site shows is computed from this state, so every control that
-// changes data re-renders the page from the same numbers.
+// NestEgg store — one object holds the household's data, saved to
+// localStorage after every change. Every page reads from this same state and
+// re-renders from it, so the dashboard, budgets, goals and reports always
+// agree with each other.
 
 import { BILLS, CATEGORIES, GOALS, HOUSEHOLD, MONTHLY_INCOME, MONTHLY_TOTALS, TRANSACTIONS } from './data.js';
 
 const STORAGE_KEY = 'nestegg-v1';
+// Months the seed data covers, oldest first. The month switcher walks this list.
 export const DATA_MONTHS = ['2026-10', '2026-11'];
 
-function load() {
+// Read the saved state back, or null when there is nothing usable stored.
+function readSaved() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.transactions)) return null;
-    return parsed;
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (parsed && Array.isArray(parsed.transactions)) return parsed;
   } catch {
-    return null;
+    // A corrupt entry is treated as no entry at all.
   }
+  return null;
 }
 
-function seed() {
+// A fresh copy of the example household, as if first opened.
+function freshState() {
   return {
     householdName: HOUSEHOLD.name,
     currency: HOUSEHOLD.currency,
@@ -30,7 +32,7 @@ function seed() {
   };
 }
 
-export const state = load() ?? seed();
+export const state = readSaved() ?? freshState();
 
 export function save() {
   try {
@@ -41,13 +43,8 @@ export function save() {
 }
 
 export function resetData() {
-  const fresh = seed();
-  state.householdName = fresh.householdName;
-  state.currency = fresh.currency;
-  state.transactions = fresh.transactions;
-  state.budgets = fresh.budgets;
-  state.customCategories = fresh.customCategories;
-  state.goals = fresh.goals;
+  const fresh = freshState();
+  for (const key of Object.keys(fresh)) state[key] = fresh[key];
   save();
 }
 
@@ -60,22 +57,20 @@ export function categoryById(id) {
   return allCategories().find((c) => c.id === id) ?? { id, label: id, color: '#78716c' };
 }
 
+// --- Month math -----------------------------------------------------------
+
 export function monthTransactions(month) {
   return state.transactions
     .filter((t) => t.date.startsWith(month))
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function monthIncome(month) {
-  return monthTransactions(month)
-    .filter((t) => t.amount > 0)
-    .reduce((sum, t) => sum + t.amount, 0);
+  return monthTransactions(month).reduce((sum, t) => sum + Math.max(0, t.amount), 0);
 }
 
 export function monthExpenses(month) {
-  return monthTransactions(month)
-    .filter((t) => t.amount < 0)
-    .reduce((sum, t) => sum - t.amount, 0);
+  return monthTransactions(month).reduce((sum, t) => sum + Math.max(0, -t.amount), 0);
 }
 
 export function spentByCategory(month) {
@@ -97,6 +92,8 @@ export function savingsRate(month) {
   return Math.max(0, (income - monthExpenses(month)) / income);
 }
 
+// --- Labels, series and bills ----------------------------------------------
+
 export function monthLabel(month) {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -108,47 +105,26 @@ export function shortMonthLabel(month) {
 }
 
 export function monthlySeries() {
-  // Five full months from the seed data, plus the current month computed live,
+  // Five full months from the seed data, plus the open month computed live,
   // so the Reports chart always agrees with the Transactions page.
-  const rows = MONTHLY_TOTALS.map((m) => ({ ...m }));
   const current = state.month ?? '2026-11';
-  rows.push({
-    month: current,
-    label: shortMonthLabel(current),
-    income: monthIncome(current),
-    expenses: monthExpenses(current),
-  });
-  return rows;
+  return [
+    ...MONTHLY_TOTALS.map((m) => ({ ...m })),
+    { month: current, label: shortMonthLabel(current), income: monthIncome(current), expenses: monthExpenses(current) },
+  ];
 }
 
 export function upcomingBills(month) {
-  const day = month === '2026-11' ? 25 : 31; // "today" inside the demo month
-  return BILLS.map((b) => ({
-    ...b,
-    due: b.day >= day ? `${b.day} ${shortMonthLabel(month)}` : `Paid ${b.day} ${shortMonthLabel(month)}`,
-    status: b.day >= day ? 'upcoming' : 'paid',
-  })).sort((a, b) => a.day - b.day);
+  // "Today" inside the demo month is the 25th of November, the last day otherwise.
+  const today = month === '2026-11' ? 25 : 31;
+  return BILLS.map((b) => {
+    const paid = b.day < today;
+    return { ...b, due: paid ? `Paid ${b.day} ${shortMonthLabel(month)}` : `${b.day} ${shortMonthLabel(month)}`, status: paid ? 'paid' : 'upcoming' };
+  }).sort((a, b) => a.day - b.day);
 }
 
 export function incomeSources() {
   return MONTHLY_INCOME;
-}
-
-export function fmt(amount, currency = state.currency) {
-  const sign = amount < 0 ? '-' : '';
-  const abs = Math.abs(amount);
-  return `${sign}${currency}${abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-export function fmt0(amount, currency = state.currency) {
-  const sign = amount < 0 ? '-' : '';
-  const abs = Math.abs(amount);
-  return `${sign}${currency}${abs.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-}
-
-export function pct(numerator, denominator) {
-  if (!denominator) return 0;
-  return Math.round((numerator / denominator) * 100);
 }
 
 export function daysLeftInMonth(month) {
@@ -156,6 +132,27 @@ export function daysLeftInMonth(month) {
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const today = month === '2026-11' ? 25 : lastDay;
   return Math.max(0, lastDay - today);
+}
+
+// --- Formatting ------------------------------------------------------------
+
+function money(amount, currency, digits) {
+  const sign = amount < 0 ? '-' : '';
+  const abs = Math.abs(amount);
+  return `${sign}${currency}${abs.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+export function fmt(amount, currency = state.currency) {
+  return money(amount, currency, 2);
+}
+
+export function fmt0(amount, currency = state.currency) {
+  return money(amount, currency, 0);
+}
+
+export function pct(numerator, denominator) {
+  if (!denominator) return 0;
+  return Math.round((numerator / denominator) * 100);
 }
 
 export function uid(prefix) {

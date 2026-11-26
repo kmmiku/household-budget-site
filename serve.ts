@@ -1,18 +1,22 @@
-// A tiny static server for app/ (Node 22, standard library only), so the site can be run locally without a
-// build step: `node serve.ts` serves app/ on http://localhost:8080 (`--port <n>` for another port). It sends the MIME
-// types a browser needs, refuses any path outside app/, and otherwise does nothing clever: this is a development
-// convenience, not a web server for the internet.
+// A tiny static server for app/ (Node 22, standard library only), so the site can be
+// run locally without a build step: `node serve.ts` serves app/ on http://localhost:8080
+// (`--port <n>` for another port). It sends the MIME types a browser needs, refuses any
+// path outside app/, and otherwise does nothing clever: this is a development convenience,
+// not a web server for the internet.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('./app', import.meta.url)));
+const root = resolve(fileURLToPath(new URL('./app', import.meta.url));
+
+// Port: `--port <n>` wins, otherwise 8080. Anything invalid falls back to 8080.
 const args = process.argv.slice(2);
 const portIndex = args.indexOf('--port');
 const requested = portIndex === -1 ? 8080 : Number(args[portIndex + 1]);
 const port = Number.isInteger(requested) && requested > 0 && requested < 65536 ? requested : 8080;
 
+// MIME types by extension; anything unknown is served as a bare octet stream.
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -39,6 +43,7 @@ createServer((request, response) => {
     return;
   }
   if (pathname.endsWith('/')) pathname += 'index.html';
+  // Resolve inside app/ and refuse anything that escapes it (path traversal).
   const file = resolve(join(root, normalize(pathname)));
   if (file !== root && !file.startsWith(root + sep)) {
     response.writeHead(403).end('forbidden');

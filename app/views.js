@@ -1,5 +1,5 @@
-// NestEgg views — one function per page. Every value is escaped before it goes
-// into the page, and every number shown is computed from the store.
+// NestEgg views — one function per page. Every value is escaped before it
+// goes into the page, and every number shown is computed from the store.
 
 import { categoryBars, donut, monthBars } from './charts.js';
 import { MONTHLY_TOTALS } from './data.js';
@@ -25,30 +25,33 @@ import {
 export const escape = (s) =>
   String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function tag(cat) {
-  const c = categoryById(cat);
-  return `<span class="tag ${escape(cat)}">${escape(c.label)}</span>`;
+// A small pill naming a transaction's category.
+function tag(catId) {
+  const c = categoryById(catId);
+  return `<span class="tag ${escape(catId)}">${escape(c.label)}</span>`;
 }
 
 function txRow(t, editable) {
+  const sign = t.amount > 0 ? '+' : '';
+  const actions = editable
+    ? `<td><button type="button" class="small secondary" data-edit-tx="${escape(t.id)}">Edit</button>
+       <button type="button" class="small danger" data-del-tx="${escape(t.id)}">Delete</button></td>`
+    : '';
   return `<tr>
     <td>${escape(t.date.slice(5))}</td>
     <td>${escape(t.desc)}</td>
     <td>${tag(t.cat)}</td>
-    <td class="money ${t.amount > 0 ? 'in' : 'out'}">${t.amount > 0 ? '+' : ''}${fmt(t.amount)}</td>
-    ${
-      editable
-        ? `<td><button type="button" class="small secondary" data-edit-tx="${escape(t.id)}">Edit</button>
-           <button type="button" class="small danger" data-del-tx="${escape(t.id)}">Delete</button></td>`
-        : ''
-    }
+    <td class="money ${t.amount > 0 ? 'in' : 'out'}">${sign}${fmt(t.amount)}</td>
+    ${actions}
   </tr>`;
 }
 
+// Thin progress bar: green up to 85%, amber to 100%, red past the limit.
 function budgetBar(spent, planned) {
   const ratio = planned > 0 ? spent / planned : 0;
   const cls = ratio > 1 ? 'red' : ratio > 0.85 ? 'amber' : '';
-  return `<span class="bar ${cls}"><span style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></span></span>`;
+  const width = Math.min(100, ratio * 100).toFixed(1);
+  return `<span class="bar ${cls}"><span style="width:${width}%"></span></span>`;
 }
 
 // ---------------- Dashboard ----------------
@@ -59,6 +62,9 @@ export function dashboard(month) {
   const left = income - spent;
   const rate = savingsRate(month);
   const byCat = spentByCategory(month);
+  const daysLeft = daysLeftInMonth(month);
+
+  // Spending slices for the donut, biggest first.
   const slices = allCategories()
     .map((c) => ({ label: c.label, color: c.color, value: byCat[c.id] ?? 0 }))
     .filter((s) => s.value > 0)
@@ -70,13 +76,16 @@ export function dashboard(month) {
   const recent = monthTransactions(month).slice(0, 5);
   const bills = upcomingBills(month).filter((b) => b.status === 'upcoming').slice(0, 4);
   const goals = [...state.goals].sort((a, b) => b.saved / b.target - a.saved / a.target).slice(0, 2);
-  const daysLeft = daysLeftInMonth(month);
+
+  const notice = over.length
+    ? `<div class="notice bad"><strong>Heads up:</strong> ${over.map((c) => escape(c.label)).join(', ')} ${over.length === 1 ? 'is' : 'are'} over budget this month. <a href="#/budgets">Review budgets</a>.</div>`
+    : `<div class="notice good"><strong>On track:</strong> every category is inside its budget so far this month.</div>`;
 
   return `<div class="page-head">
     <h1>${escape(monthLabel(month))} at a glance</h1>
     <p class="lede">Hello, ${escape(state.householdName)}. Here is where your household stands this month — what came in, what went out, and what is left for the ${daysLeft} days ahead.</p>
   </div>
-  ${over.length ? `<div class="notice bad"><strong>Heads up:</strong> ${over.map((c) => escape(c.label)).join(', ')} ${over.length === 1 ? 'is' : 'are'} over budget this month. <a href="#/budgets">Review budgets</a>.</div>` : `<div class="notice good"><strong>On track:</strong> every category is inside its budget so far this month.</div>`}
+  ${notice}
   <div class="stats">
     <div class="stat"><div class="label">Income</div><div class="value">${fmt0(income)}</div><div class="sub">2 paychecks · payday ${escape('1st & 15th')}</div></div>
     <div class="stat"><div class="label">Spent</div><div class="value">${fmt0(spent)}</div><div class="sub">Across ${slices.length} categories</div></div>
@@ -101,10 +110,11 @@ export function dashboard(month) {
         .map((c) => {
           const s = byCat[c.id] ?? 0;
           const p = state.budgets[c.id] ?? 0;
+          const diff = s > p ? `${fmt0(s - p)} over` : `${fmt0(p - s)} left`;
           return `<div class="budget-row">
             <div class="cat">${escape(c.label)}<small>${fmt0(s)} of ${fmt0(p)} planned</small></div>
             ${budgetBar(s, p)}
-            <div class="nums"><strong class="${s > p ? 'over' : 'under'}">${s > p ? fmt0(s - p) + ' over' : fmt0(p - s) + ' left'}</strong></div>
+            <div class="nums"><strong class="${s > p ? 'over' : 'under'}">${diff}</strong></div>
           </div>`;
         })
         .join('')}
@@ -157,6 +167,13 @@ export function transactionsPage(month, filters, editingId) {
   const outSum = list.filter((t) => t.amount < 0).reduce((s, t) => s - t.amount, 0);
   const editing = editingId ? all.find((t) => t.id === editingId) : null;
 
+  const table = list.length
+    ? `<table class="tx">
+      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Actions</th></tr></thead>
+      <tbody>${list.map((t) => txRow(t, true)).join('')}</tbody>
+    </table>`
+    : `<div class="notice">No transactions match these filters. <button type="button" class="small secondary" id="clear-filters">Clear filters</button></div>`;
+
   return `<div class="page-head">
     <h1>Transactions</h1>
     <p class="lede">Every dollar in and out for ${escape(monthLabel(month))}. Search, filter, add a new one, or fix a mistake — the dashboard, budgets and reports update with it.</p>
@@ -200,14 +217,7 @@ export function transactionsPage(month, filters, editingId) {
       ${editing ? `<input type="hidden" name="id" value="${escape(editing.id)}">` : ''}
     </form>
     <p class="hint" style="margin-top:14px">${list.length} of ${all.length} transactions · <span class="money in">in ${fmt(inSum)}</span> · <span class="money">out ${fmt(outSum)}</span></p>
-    ${
-      list.length
-        ? `<table class="tx">
-      <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Actions</th></tr></thead>
-      <tbody>${list.map((t) => txRow(t, true)).join('')}</tbody>
-    </table>`
-        : `<div class="notice">No transactions match these filters. <button type="button" class="small secondary" id="clear-filters">Clear filters</button></div>`
-    }
+    ${table}
   </section>`;
 }
 
@@ -317,6 +327,14 @@ export function reportsPage(month) {
   const over = allCategories().filter((c) => (byCat[c.id] ?? 0) > (state.budgets[c.id] ?? 0));
   const savings = income - spent;
 
+  const trend = change <= 0 ? 'down' : 'up';
+  const overLine = over.length
+    ? `${over.map((c) => escape(c.label)).join(', ')} ${over.length === 1 ? 'is' : 'are'} over budget`
+    : 'No category is over budget';
+  const overAdvice = over.length
+    ? 'The overrun is small; trim one takeaway a week to close it.'
+    : 'Keep it that way and the month ends inside the plan.';
+
   return `<div class="page-head">
     <h1>Reports</h1>
     <p class="lede">Six months of income and spending, and where ${escape(monthLabel(month))} stands against them. November's bars are live — they move when you add a transaction.</p>
@@ -336,8 +354,8 @@ export function reportsPage(month) {
       <h2>What the numbers say</h2>
       <ul>
         <li><strong>Biggest cost: ${escape(top ? top.label : '—')}.</strong> ${top ? `${fmt0(top.value)} this month, ${pct(top.value, spent)}% of all spending.` : ''} Housing is fixed, so the lever is everything after it.</li>
-        <li><strong>Spending is ${change <= 0 ? 'down' : 'up'} ${Math.abs(change).toFixed(1)}% vs October</strong> (${fmt0(prev.expenses)}), mostly because groceries and dining came in lower.</li>
-        <li><strong>${over.length ? `${over.map((c) => escape(c.label)).join(', ')} ${over.length === 1 ? 'is' : 'are'} over budget` : 'No category is over budget'}.</strong> ${over.length ? 'The overrun is small; trim one takeaway a week to close it.' : 'Keep it that way and the month ends inside the plan.'}</li>
+        <li><strong>Spending is ${trend} ${Math.abs(change).toFixed(1)}% vs October</strong> (${fmt0(prev.expenses)}), mostly because groceries and dining came in lower.</li>
+        <li><strong>${overLine}.</strong> ${overAdvice}</li>
         <li><strong>${fmt0(savings)} stayed in the household this month</strong> — a ${Math.round(savingsRate(month) * 100)}% savings rate, above the 20% target. August was the hardest month ($5,940, back-to-school), and the plan has held since.</li>
       </ul>
       <p style="margin-top:12px"><a href="#/budgets">Adjust the budgets ›</a></p>
