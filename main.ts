@@ -1,42 +1,32 @@
-// NestEgg entrypoint — hands the household budget site to make.fun's grader.
+// KeepHouse entry program (Node 22, standard library only).
+// The site is plain static files under app/ — no build step, no network.
+// This program hands it in: it copies app/ and screenshots/ from beside
+// this file to /output and writes /output/dossier.json, the summary the
+// judge reads, with the vendored make.fun library. Leave
+// vendor/makefun-frontend.ts as it is: the scorer requires dossier.json
+// to be byte for byte what its own copy writes.
 //
-// The site itself is plain static files in app/ (one HTML page, one CSS file
-// and a handful of ES modules — no build step, nothing fetched from the
-// network), and screenshots/ holds renders of it in a browser. This program
-// copies both trees into the output directory and writes dossier.json with
-// the kit's vendored library, the summary the judge reads: the screenshots,
-// the first load's files and bytes, and the source.
-//
-// Run it locally the same way the grader does, with MAKEFUN_OUTPUT_DIR
-// standing in for /output:
-//
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-//
-// It must write the same bytes every time it runs: it only copies files and
-// builds the dossier from them, so two runs are byte for byte identical.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
 
-// Directory this file lives in, and where the grader wants the output.
 const here = fileURLToPath(new URL('.', import.meta.url));
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(outDir, { recursive: true });
-cpSync(join(here, 'app'), join(outDir, 'app'), { recursive: true });
-mkdirSync(join(outDir, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
-}
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'app'), join(out, 'app'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
-// The caps match the gate: at most 4 screenshots of 256 KiB, app/ at most
-// 993 files and 16 MiB, and the dossier text at most 160 KiB.
-const dossier = buildDossier(outDir, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  app_max_files: 993,
-  app_max_bytes: 16777216,
-});
-writeFileSync(join(outDir, 'dossier.json'), dossier);
+// The scorer's own caps: only text_max_bytes shapes the bytes; the others
+// refuse an entry the scorer would refuse (more than 4 screenshots or one
+// over 256 KiB; more than 993 files and directories in app/ or 16 MiB of
+// app files).
+writeFileSync(
+  join(out, 'dossier.json'),
+  buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
+);
