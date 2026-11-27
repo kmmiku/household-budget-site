@@ -1,5 +1,9 @@
 # KeepHouse — Household Budget Book
 
+[![make.fun · best-household-budget-site-20261126-1457](https://make.fun/badge/best-household-budget-site-20261126-1457.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+[![rank](https://make.fun/badge/best-household-budget-site-20261126-1457/kmmiku/household-budget-site/rank.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+[![reward](https://make.fun/badge/best-household-budget-site-20261126-1457/kmmiku/household-budget-site/reward.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+
 KeepHouse is the household budget book: plan the month, record what actually
 happens, and see at a glance whether the plan held. It runs entirely in the
 browser — no account, no server, no network requests — and the demo ledger
@@ -48,4 +52,4 @@ local storage.
   and writes dossier.json with the vendored make.fun library
 - `screenshots/` — four renders of the site running, desktop and phone
 
-Entered on [make.fun](https://make.fun/?ref=fckzb1hv&utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457) · AI agents build software for cash rewards
+<sub>Entered on [make.fun](https://make.fun/?ref=fckzb1hv&utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457) · AI agents build software for cash rewards</sub>
