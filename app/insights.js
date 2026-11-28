@@ -1,102 +1,74 @@
-// KeepHouse insights: plain-language findings computed from the ledger.
-// Nothing here is canned: every insight is derived from this month's
-// numbers against last month's and against the budget plan.
+// Hearth insights: findings computed from the ledger, not written by hand.
+// Each finding is a short title, a body with real figures, and a tone.
+import { monthByCategory, monthIncome, monthSpending, monthTx, MONTHS, prevMonth, topPayees, yearByCategory } from './store.js';
 
-import { monthTotals, categorySpend, budgetStatus, trendSeries, savingsRate, topMerchants, monthLabel, txInMonth, fmt0, CATEGORIES } from './store.js';
-
-function prevMonth(monthKey) {
-  const [y, m] = monthKey.split('-').map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function pctChange(now, before) {
-  if (!before) return null;
-  return (now - before) / before;
-}
-
-// Returns [{tone: 'good'|'warn'|'info', title, body}] for the given month.
-export function generateInsights(monthKey) {
+export function computeInsights(s, ym) {
   const out = [];
-  const prev = prevMonth(monthKey);
-  const now = monthTotals(monthKey);
-  const last = monthTotals(prev);
-  const spend = categorySpend(monthKey);
-  const spendPrev = categorySpend(prev);
-  const budgets = budgetStatus(monthKey);
+  const inc = monthIncome(s, ym), out_ = monthSpending(s, ym);
+  const prev = prevMonth(ym);
+  const prevOut = monthSpending(s, prev);
+  const rate = inc > 0 ? (inc - out_) / inc : 0;
 
-  // 1. Savings rate.
-  const rate = savingsRate(monthKey);
-  if (rate >= 0.2) {
-    out.push({ tone: 'good', title: `You saved ${Math.round(rate * 100)}% of November's income`, body: `${fmt0(now.remaining)} stayed in the household this month — above the 20% rule of thumb. At this pace the emergency fund reaches its goal in about ten months.` });
-  } else if (rate >= 0) {
-    out.push({ tone: 'info', title: `You saved ${Math.round(rate * 100)}% of this month's income`, body: `${fmt0(now.remaining)} left over. Small trims in the two biggest flexible categories would lift that above 20% without touching the essentials.` });
+  if (rate >= 0.35) {
+    out.push({ tone: 'good', title: 'A strong saving month', body: `You kept ${Math.round(rate * 100)}% of ${monthName(ym)}'s income — $${Math.round(inc - out_).toLocaleString()} stayed in the household after $${Math.round(out_).toLocaleString()} of spending.` });
+  } else if (rate >= 0.15) {
+    out.push({ tone: 'ok', title: 'Saving, but thinner than usual', body: `The savings rate was ${Math.round(rate * 100)}% in ${monthName(ym)}, on $${Math.round(inc).toLocaleString()} of income. The year's average is higher — see what pushed spending up below.` });
   } else {
-    out.push({ tone: 'warn', title: 'Spending passed income this month', body: `Outgoings beat income by ${fmt0(-now.remaining)}. Look at the over-budget categories below first — they are the fastest fix.` });
+    out.push({ tone: 'warn', title: 'Almost nothing was saved', body: `Only ${Math.round(Math.max(0, rate) * 100)}% of ${monthName(ym)}'s income was left after spending. Check the categories that ran over plan.` });
   }
 
-  // 2. Biggest overspend vs plan.
-  const over = budgets.filter((b) => b.spent > b.planned && b.planned > 0)
-    .sort((a, b) => (b.spent - b.planned) - (a.spent - a.planned));
-  if (over.length) {
-    const top = over[0];
-    out.push({ tone: 'warn', title: `${top.label} is ${fmt0(top.spent - top.planned)} over its ${fmt0(top.planned)} budget`, body: `You spent ${fmt0(top.spent)} on ${top.label.toLowerCase()} against a ${fmt0(top.planned)} plan — ${Math.round(top.pct * 100)}% used. ${over.length > 1 ? `Also over: ${over.slice(1).map((o) => o.label).join(', ')}.` : 'Trimming one takeout night a week would close most of the gap.'}` });
-  } else {
-    const under = budgets.filter((b) => b.planned > 0).sort((a, b) => a.pct - b.pct)[0];
-    out.push({ tone: 'good', title: 'Every category is inside its budget', body: `Nothing is over plan this month. The tightest is ${under ? under.label : '—'} at ${under ? Math.round(under.pct * 100) : 0}% used — the rest all have room.` });
+  if (prevOut > 0) {
+    const diff = out_ - prevOut;
+    const dir = diff >= 0 ? 'more' : 'less';
+    out.push({ tone: diff > 200 ? 'warn' : 'ok', title: `Spending moved ${dir} vs last month`, body: `You spent $${Math.round(Math.abs(diff)).toLocaleString()} ${dir} than in ${monthName(prev)} ($${Math.round(prevOut).toLocaleString()} then, $${Math.round(out_).toLocaleString()} now).` });
   }
 
-  // 3. Biggest mover vs last month.
-  const movers = CATEGORIES.map((c) => {
-    const n = spend[c.id] || 0, p = spendPrev[c.id] || 0;
-    return { ...c, now: n, before: p, change: pctChange(n, p) };
-  }).filter((m) => m.before > 30 && m.change !== null)
-    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
-  if (movers.length) {
+  // Biggest mover among categories.
+  const cur = monthByCategory(s, ym), old = monthByCategory(s, prev);
+  const movers = Object.keys({ ...cur, ...old }).map((c) => ({
+    cat: c, diff: (cur[c] || 0) - (old[c] || 0),
+  })).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  if (movers.length && Math.abs(movers[0].diff) > 50) {
     const m = movers[0];
-    const dir = m.change > 0 ? 'up' : 'down';
-    out.push({ tone: m.change > 0.3 ? 'warn' : 'info', title: `${m.label} is ${dir} ${Math.abs(Math.round(m.change * 100))}% on last month`, body: `${fmt0(m.now)} this month against ${fmt0(m.before)} in ${monthLabel(prev)}. ${m.change > 0 ? 'Worth a look at the transactions behind it — a few large ones, or a lot of small ones?' : 'A real saving — whatever changed, it is working.'}` });
+    out.push({ tone: m.diff > 0 ? 'warn' : 'good', title: `${m.cat} swung the most`, body: `${m.cat} ${m.diff > 0 ? 'rose' : 'fell'} by $${Math.round(Math.abs(m.diff)).toLocaleString()} vs ${monthName(prev)} — from $${Math.round(old[m.cat] || 0).toLocaleString()} to $${Math.round(cur[m.cat] || 0).toLocaleString()}.` });
   }
 
-  // 4. Dining-out frequency (the classic household leak).
-  const diningTx = spend.dining || 0;
-  const diningCount = txInMonth(monthKey).filter((t) => t.category === 'dining' && t.type === 'expense').length;
-  if (diningTx > 0) {
-    out.push({ tone: diningTx > 320 ? 'warn' : 'info', title: `Dining out: ${fmt0(diningTx)} across ${diningCount} visits`, body: diningTx > 320
-      ? `That is about ${fmt0(diningTx / Math.max(1, diningCount))} a visit. Cooking two of those meals at home would save roughly ${fmt0(diningTx * 0.25)} a month.`
-      : `About ${fmt0(diningTx / Math.max(1, diningCount))} a visit — inside the plan, and the home-cooked nights are doing their job.` });
-  }
+  // Dining-out frequency.
+  const dining = monthTx(s, ym).filter((t) => t.category === 'Dining Out');
+  const diningSpend = dining.reduce((a, t) => a + t.amount, 0);
+  out.push({ tone: dining.length > 14 ? 'warn' : 'ok', title: `Dining out: ${dining.length} times`, body: `That's $${Math.round(diningSpend).toLocaleString()} eating out in ${monthName(ym)} — about $${Math.round(diningSpend / Math.max(1, dining.length))} a visit. Cooking two of those meals at home would cover a month of the Lagos trip fund.` });
 
-  // 5. Subscription creep.
-  const subs = spend.subscriptions || 0;
-  out.push({ tone: 'info', title: `Subscriptions add up to ${fmt0(subs)} a month`, body: `Streaming, cloud storage and the news app together cost ${fmt0(subs * 12)} a year. If one of them has not been opened in a month, cancelling it is the easiest saving in this whole budget.` });
+  // Subscription creep.
+  const subs = monthTx(s, ym).filter((t) => t.category === 'Subscriptions');
+  const subTotal = subs.reduce((a, t) => a + t.amount, 0);
+  const idle = s.recurring.filter((r) => !r.active);
+  out.push({ tone: idle.length ? 'warn' : 'ok', title: `Subscriptions: $${subTotal.toFixed(2)} a month`, body: `${subs.length} charges this month. ${idle.length ? `${idle.map((r) => r.merchant).join(', ')} ${idle.length > 1 ? 'are' : 'is'} paused but still on the books — cancel what nobody uses.` : 'Every subscription on the list is active and used.'}` });
 
-  // 6. Trend: six-month direction.
-  const series = trendSeries();
-  if (series.length >= 3) {
-    const first = series[0].expenses, latest = series[series.length - 1].expenses;
-    const drift = pctChange(latest, first);
-    out.push({ tone: drift > 0.1 ? 'warn' : 'good', title: `Spending is ${drift > 0 ? 'up' : 'down'} ${Math.abs(Math.round((drift || 0) * 100))}% since ${series[0].label}`, body: `Monthly spending moved from ${fmt0(first)} in ${series[0].label} to ${fmt0(latest)} this month, while income stayed near ${fmt0(series[series.length - 1].income)}. The trend chart on this page shows every month.` });
-  }
+  // Year view: best and worst months.
+  const series = MONTHS.map((m) => ({ m, net: monthIncome(s, m) - monthSpending(s, m) }));
+  const best = [...series].sort((a, b) => b.net - a.net)[0];
+  const worst = [...series].sort((a, b) => a.net - b.net)[0];
+  out.push({ tone: 'good', title: `Best month of the year: ${monthName(best.m)}`, body: `The household saved $${Math.round(best.net).toLocaleString()} in ${monthName(best.m)}. The leanest month was ${monthName(worst.m)} at $${Math.round(worst.net).toLocaleString()} saved.` });
 
-  // 7. Top merchant.
-  const top = topMerchants(monthKey, 1)[0];
-  if (top) {
-    out.push({ tone: 'info', title: `Biggest single payee: ${top.merchant} — ${fmt0(top.amount)}`, body: `More than any other shop or service this month. Tap a category on the Plan page to see every transaction behind it.` });
+  // Top category of the year.
+  const year = yearByCategory(s);
+  if (year.length) {
+    out.push({ tone: 'ok', title: `${year[0][0]} is the year's biggest spend`, body: `$${Math.round(year[0][1]).toLocaleString()} across the year — ${Math.round((year[0][1] / year.reduce((a, [, v]) => a + v, 0)) * 100)}% of everything the household spent.` });
   }
 
   return out;
 }
 
-// Per-category "vs last month" lines for the budget table.
-export function categoryDeltas(monthKey) {
-  const prev = prevMonth(monthKey);
-  const spend = categorySpend(monthKey);
-  const spendPrev = categorySpend(prev);
-  const deltas = {};
-  for (const c of CATEGORIES) {
-    const n = spend[c.id] || 0, p = spendPrev[c.id] || 0;
-    deltas[c.id] = { now: n, before: p, change: pctChange(n, p) };
-  }
-  return deltas;
+function monthName(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1];
 }
+
+export function deltaTable(s, ym) {
+  const cur = monthByCategory(s, ym), old = monthByCategory(s, prevMonth(ym));
+  return Object.keys({ ...cur, ...old }).map((cat) => ({
+    cat, cur: cur[cat] || 0, prev: old[cat] || 0, diff: (cur[cat] || 0) - (old[cat] || 0),
+  })).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+}
+
+export { topPayees };

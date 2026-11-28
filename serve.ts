@@ -1,4 +1,4 @@
-// KeepHouse local server: serves app/ at http://localhost:8080 so the
+// Hearth local server: serves app/ at http://localhost:8080 so the
 // site can be opened in a desktop browser and at a phone's size.
 // Standard library only; run with `node serve.ts` (or `--port 8090`).
 
@@ -21,4 +21,4 @@ createServer((req, res) => {
   }
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
   res.end(readFileSync(file));
-}).listen(port, () => console.log(`KeepHouse at http://localhost:${port}`));
+}).listen(port, () => console.log(`Hearth at http://localhost:${port}`));

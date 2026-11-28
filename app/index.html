@@ -1,54 +1,70 @@
 <!doctype html>
-<!-- KeepHouse shell: sidebar (brand, nav, month switcher), the #app mount
-     where main.js renders each page, and a footer. Pages, figures and
-     charts are built by views.js from the ledger in store.js. -->
+<!-- Hearth shell: dark green top band (brand, month switcher, theme,
+     shortcuts, new transaction), pill tab navigation, the #app mount where
+     main.js renders each page, and a footer. Pages, figures and charts are
+     built by views.js from the ledger in store.js. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KeepHouse — Household Budget Book</title>
-<meta name="description" content="KeepHouse is the household budget book: plan the month, record what actually happens, and see at a glance whether the plan held.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='13' width='26' height='16' rx='3' fill='%23c65d3b'/%3E%3Cpath d='M4 14 16 4l12 10' fill='none' stroke='%23c65d3b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='13' y='19' width='6' height='10' rx='1' fill='%23f6f1e7'/%3E%3C/svg%3E">
+<title>Hearth — Household Budget Book</title>
+<meta name="description" content="Hearth is the household budget book for the Okafor family of Atlanta: plan the month, track every dollar, and see whether the plan held — twelve months of it, all in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='13' width='26' height='16' rx='3' fill='%23c29b2e'/%3E%3Cpath d='M4 14 16 4l12 10' fill='none' stroke='%23c29b2e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='13' y='19' width='6' height='10' rx='1' fill='%2317382c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
-<div class="layout">
-  <aside class="sidebar">
-    <a class="brand" href="#/">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="34" height="34">
-          <rect x="3" y="13" width="26" height="16" rx="3" fill="#c65d3b"/>
-          <path d="M4 14 16 4l12 10" fill="none" stroke="#c65d3b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="13" y="19" width="6" height="10" rx="1" fill="#f6f1e7"/>
-        </svg>
-      </span>
-      <span class="brand-text"><span class="brand-name">KeepHouse</span><span class="brand-sub">Household Budget Book</span></span>
-    </a>
-    <nav class="mainnav" aria-label="Main">
-      <a href="#/" data-nav="overview">Overview</a>
-      <a href="#/transactions" data-nav="transactions">Transactions</a>
-      <a href="#/budgets" data-nav="budgets">Plan</a>
-      <a href="#/goals" data-nav="goals">Goals</a>
-      <a href="#/insights" data-nav="insights">Insights</a>
-      <a href="#/household" data-nav="household">Household</a>
-    </nav>
-    <div class="sidebar-month">
-      <p>Viewing month</p>
-      <div class="month-switch">
-        <button id="prev-month" type="button" aria-label="Previous month">‹</button>
-        <span id="current-month-label">November 2026</span>
-        <button id="next-month" type="button" aria-label="Next month">›</button>
-      </div>
-      <p class="sidebar-note">June – November 2026 in the demo ledger. Use the arrows to walk back through the year.</p>
-    </div>
-  </aside>
-  <div class="content">
-    <main id="app"></main>
-    <footer class="site-footer">
-      <p><strong>KeepHouse</strong> — plan the month, record what actually happens, and see whether the plan held. All data stays in your browser.</p>
-      <p><a href="#/">Overview</a> · <a href="#/transactions">Transactions</a> · <a href="#/budgets">Plan</a> · <a href="#/goals">Goals</a> · <a href="#/insights">Insights</a> · <a href="#/household">Household</a></p>
-    </footer>
+<header class="topbar">
+  <a class="brand" href="#/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="34" height="34">
+        <rect x="3" y="13" width="26" height="16" rx="3" fill="#c29b2e"/>
+        <path d="M4 14 16 4l12 10" fill="none" stroke="#c29b2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="13" y="19" width="6" height="10" rx="1" fill="#17382c"/>
+      </svg>
+    </span>
+    <span class="brand-text"><span class="brand-name">Hearth</span><span class="brand-sub">Okafor household · Atlanta</span></span>
+  </a>
+  <div class="month-switch">
+    <button id="prev-month" type="button" aria-label="Previous month">‹</button>
+    <span id="current-month-label">December 2026</span>
+    <button id="next-month" type="button" aria-label="Next month">›</button>
+  </div>
+  <div class="top-actions">
+    <button id="theme-toggle" type="button">◐ Dark</button>
+    <button id="shortcuts-btn" type="button" aria-label="Keyboard shortcuts">?</button>
+    <button id="new-tx-btn" type="button" class="btn-gold">+ New transaction</button>
+  </div>
+</header>
+<nav class="tabs" aria-label="Main">
+  <a href="#/" data-nav="overview">Overview</a>
+  <a href="#/transactions" data-nav="transactions">Transactions</a>
+  <a href="#/plan" data-nav="plan">Plan</a>
+  <a href="#/goals" data-nav="goals">Goals</a>
+  <a href="#/accounts" data-nav="accounts">Accounts</a>
+  <a href="#/reports" data-nav="reports">Year in review</a>
+  <a href="#/insights" data-nav="insights">Insights</a>
+  <a href="#/household" data-nav="household">Household</a>
+</nav>
+<main id="app"></main>
+<footer class="site-footer">
+  <p><strong>Hearth</strong> — plan the month, record what actually happens, and see whether the plan held. Twelve months of the Okafor household, all in your browser; nothing leaves it.</p>
+  <p><a href="#/">Overview</a> · <a href="#/transactions">Transactions</a> · <a href="#/plan">Plan</a> · <a href="#/goals">Goals</a> · <a href="#/accounts">Accounts</a> · <a href="#/reports">Year in review</a> · <a href="#/insights">Insights</a> · <a href="#/household">Household</a></p>
+  <p class="foot-keys">Keys: 1–8 switch pages · N new transaction · D dark mode · ? shortcuts</p>
+</footer>
+<div id="modal-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="shortcuts-overlay" class="shortcuts-overlay" role="dialog" aria-label="Keyboard shortcuts">
+  <div class="shortcuts-card">
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>Switch pages: Overview, Transactions, Plan, Goals, Accounts, Year in review, Insights, Household</td></tr>
+      <tr><td><kbd>N</kbd></td><td>New transaction</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Toggle dark mode</td></tr>
+      <tr><td><kbd>?</kbd></td><td>This list</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close dialogs</td></tr>
+    </table>
+    <button type="button" data-action="close-modal" class="btn-primary">Close</button>
   </div>
 </div>
 </body>

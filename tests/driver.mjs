@@ -1,4 +1,4 @@
-// KeepHouse interaction tests, driven over CDP with Node's built-in
+// Hearth interaction tests, driven over CDP with Node's built-in
 // WebSocket and the cached headless Chromium. No libraries.
 // Usage: node tests/driver.mjs [port] — exits 0 when every check passes.
 import { spawn } from 'node:child_process';
@@ -97,31 +97,48 @@ async function main() {
   r = await evalJs(`document.querySelectorAll('.tx-row').length`);
   check('overview shows 5 recent transactions', r.value === 5, `got ${r.value}`);
   r = await evalJs(`document.querySelectorAll('svg').length`);
-  check('charts render as SVG', r.value >= 3, `${r.value} svg elements`);
+  check('charts render as SVG', r.value >= 2, `${r.value} svg elements`);
   r = await evalJs(`document.body.innerText.toLowerCase().includes('left to spend') && document.body.innerText.includes('$')`);
   check('overview shows money figures', r.value === true);
+  r = await evalJs(`document.querySelector('.pace-check') ? 1 : 0`);
+  check('pace check present', r.value === 1);
 
   // --- month switcher -------------------------------------------------------
   await evalJs(`document.getElementById('prev-month').click(); 'ok'`);
   await sleep(300);
   r = await evalJs(`document.getElementById('current-month-label').textContent`);
-  check('prev month switches to October 2026', r.value === 'October 2026', `got "${r.value}"`);
+  check('prev month switches to November 2026', r.value === 'November 2026', `got "${r.value}"`);
   await evalJs(`document.getElementById('next-month').click(); 'ok'`);
   await sleep(300);
   r = await evalJs(`document.getElementById('current-month-label').textContent`);
-  check('next month returns to November 2026', r.value === 'November 2026', `got "${r.value}"`);
+  check('next month returns to December 2026', r.value === 'December 2026', `got "${r.value}"`);
+
+  // --- dark mode + shortcuts overlay ----------------------------------------
+  await evalJs(`document.getElementById('theme-toggle').click(); 'ok'`);
+  await sleep(300);
+  r = await evalJs(`document.documentElement.dataset.theme`);
+  check('dark mode toggle switches theme', r.value === 'dark', `got "${r.value}"`);
+  await evalJs(`document.getElementById('theme-toggle').click(); 'ok'`);
+  await sleep(300);
+  r = await evalJs(`document.documentElement.dataset.theme`);
+  check('dark mode toggle switches back', r.value === 'light', `got "${r.value}"`);
+  await evalJs(`document.getElementById('shortcuts-btn').click(); 'ok'`);
+  await sleep(300);
+  r = await evalJs(`document.getElementById('shortcuts-overlay').classList.contains('open')`);
+  check('shortcuts overlay opens', r.value === true);
+  await evalJs(`document.getElementById('shortcuts-overlay').classList.remove('open'); 'ok'`);
 
   // --- transactions: search + filter + sort ---------------------------------
   await evalJs(`location.hash = '#/transactions'; 'ok'`);
   await sleep(400);
   r = await evalJs(`document.querySelectorAll('.tx-row').length`);
   const totalRows = r.value;
-  check('transactions page lists November entries', totalRows > 40, `${totalRows} rows`);
-  await evalJs(`const q = document.getElementById('f-q'); q.value = 'Fred Meyer'; q.dispatchEvent(new Event('input', {bubbles: true})); 'ok'`);
+  check('transactions page lists December entries', totalRows > 40, `${totalRows} rows`);
+  await evalJs(`(() => { const q = document.getElementById('f-q'); q.value = 'Publix'; q.dispatchEvent(new Event('input', {bubbles: true})); return 'ok'; })()`);
   await sleep(400);
-  r = await evalJs(`[...document.querySelectorAll('.tx-row')].every(row => row.textContent.includes('Fred Meyer')) && document.querySelectorAll('.tx-row').length > 0`);
+  r = await evalJs(`[...document.querySelectorAll('.tx-row')].every(row => row.textContent.includes('Publix')) && document.querySelectorAll('.tx-row').length > 0`);
   check('search filters to matching merchants', r.value === true);
-  await evalJs(`const q = document.getElementById('f-q'); q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true})); const s = document.getElementById('f-sort'); s.value = 'amount'; s.dispatchEvent(new Event('change', {bubbles: true})); 'ok'`);
+  await evalJs(`(() => { const q = document.getElementById('f-q'); q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true})); const s = document.getElementById('f-sort'); s.value = 'amount'; s.dispatchEvent(new Event('change', {bubbles: true})); return 'ok'; })()`);
   await sleep(400);
   r = await evalJs(`(() => { const amounts = [...document.querySelectorAll('.tx-amount')].map(el => parseFloat(el.textContent.replace(/[^0-9.]/g, ''))); return amounts[0] >= amounts[1]; })()`);
   check('sort by amount puts largest first', r.value === true);
@@ -131,9 +148,9 @@ async function main() {
   await sleep(300);
   r = await evalJs(`!!document.querySelector('#tx-form')`);
   check('add-transaction modal opens', r.value === true);
-  await evalJs(`(() => { const f = document.querySelector('#tx-form'); f.merchant.value = 'Test Market Run'; f.amount.value = '42.50'; f.date.value = '2026-11-27'; f.querySelector('button[type=submit]').click(); return 'ok'; })()`);
+  await evalJs(`(() => { const f = document.querySelector('#tx-form'); f.merchant.value = 'Test Market Run'; f.amount.value = '42.50'; f.date.value = '2026-12-27'; f.querySelector('button[type=submit]').click(); return 'ok'; })()`);
   await sleep(400);
-  r = await evalJs(`!document.querySelector('#tx-form') && (JSON.parse(localStorage.getItem('keephouse-v2')).transactions || []).some(t => t.merchant === 'Test Market Run')`);
+  r = await evalJs(`!document.querySelector('#tx-form') && (JSON.parse(localStorage.getItem('hearth-v3')).transactions || []).some(t => t.merchant === 'Test Market Run')`);
   check('adding a transaction saves it', r.value === true);
   r = await evalJs(`document.body.innerText.includes('Test Market Run')`);
   check('added transaction appears in the list', r.value === true);
@@ -149,17 +166,16 @@ async function main() {
   check('deleting a transaction removes it', r.value === true);
 
   // --- persistence ------------------------------------------------------------
-  await evalJs(`localStorage.getItem('keephouse-v2') ? 'has-data' : 'empty'`);
-  r = await evalJs(`(JSON.parse(localStorage.getItem('keephouse-v2')).transactions.length > 100)`);
-  check('ledger persists in localStorage (100+ rows)', r.value === true);
+  r = await evalJs(`(JSON.parse(localStorage.getItem('hearth-v3')).transactions.length > 200)`);
+  check('ledger persists in localStorage (200+ rows)', r.value === true);
 
-  // --- budgets ------------------------------------------------------------------
-  await evalJs(`location.hash = '#/budgets'; 'ok'`);
+  // --- plan ------------------------------------------------------------------
+  await evalJs(`location.hash = '#/plan'; 'ok'`);
   await sleep(400);
   r = await evalJs(`document.querySelectorAll('.budget-row').length`);
-  check('budgets page lists categories', r.value >= 12, `${r.value} rows`);
+  check('plan page lists 13 categories', r.value === 13, `${r.value} rows`);
   r = await evalJs(`document.querySelectorAll('.meter-fill').length`);
-  check('budget meters render', r.value >= 12, `${r.value} meters`);
+  check('budget meters render', r.value >= 13, `${r.value} meters`);
   r = await evalJs(`document.querySelectorAll('.budget-row svg').length`);
   check('budget sparklines render', r.value >= 5, `${r.value} sparklines`);
   await evalJs(`document.querySelector('[data-action="edit-budget"]').click(); 'ok'`);
@@ -179,7 +195,27 @@ async function main() {
   r = await evalJs(`(() => { const before = document.querySelector('.goal-card .goal-numbers strong').textContent; document.querySelector('[data-action="goal-add"][data-amount="50"]').click(); return before; })()`);
   await sleep(400);
   r = await evalJs(`document.querySelector('.goal-card .goal-numbers strong').textContent`);
-  check('goal +$50 updates the saved amount', r.value.includes('6,450'), `got "${r.value}"`);
+  check('goal +$50 updates the saved amount', r.value.includes('12,990'), `got "${r.value}"`);
+
+  // --- accounts -------------------------------------------------------------------
+  await evalJs(`location.hash = '#/accounts'; 'ok'`);
+  await sleep(400);
+  r = await evalJs(`document.querySelectorAll('.account-card').length`);
+  check('accounts page shows 5 accounts', r.value === 5, `got ${r.value}`);
+  r = await evalJs(`document.querySelector('.networth-card svg') ? 1 : 0`);
+  check('net worth line chart renders', r.value === 1);
+  r = await evalJs(`document.body.innerText.includes('Net worth') || document.body.innerText.toLowerCase().includes('net worth')`);
+  check('net worth total shown', r.value === true);
+
+  // --- reports ----------------------------------------------------------------------
+  await evalJs(`location.hash = '#/reports'; 'ok'`);
+  await sleep(400);
+  r = await evalJs(`document.querySelectorAll('.stat-card').length`);
+  check('year in review shows 4 year stats', r.value === 4, `got ${r.value}`);
+  r = await evalJs(`document.querySelectorAll('svg').length`);
+  check('year charts render', r.value >= 2, `${r.value} svg elements`);
+  r = await evalJs(`document.body.innerText.includes('Best month') || document.body.innerText.includes('best month')`);
+  check('best/leanest months shown', r.value === true);
 
   // --- insights -------------------------------------------------------------------
   await evalJs(`location.hash = '#/insights'; 'ok'`);
@@ -195,10 +231,18 @@ async function main() {
   await evalJs(`location.hash = '#/household'; 'ok'`);
   await sleep(400);
   r = await evalJs(`document.querySelectorAll('.member-list li').length`);
-  check('household page lists 3 members', r.value === 3, `got ${r.value}`);
+  check('household page lists 4 members', r.value === 4, `got ${r.value}`);
   r = await evalJs(`document.querySelectorAll('.bill-list li').length`);
-  check('household page lists 7 bills', r.value === 7, `got ${r.value}`);
-  await evalJs(`(() => { const b = [...document.querySelectorAll('[data-action="pay-bill"]')].find(x => x.textContent.includes('Mark paid')); if (b) b.click(); return 'ok'; })()`);
+  check('household page lists 8 bills', r.value === 8, `got ${r.value}`);
+  r = await evalJs(`document.querySelectorAll('.recurring-list li').length`);
+  check('recurring charges list renders', r.value === 6, `got ${r.value}`);
+  r = await evalJs(`document.querySelectorAll('.recurring-list .paused').length`);
+  const pausedBefore = r.value;
+  await evalJs(`document.querySelector('[data-action="toggle-recurring"]').click(); 'ok'`);
+  await sleep(400);
+  r = await evalJs(`document.querySelectorAll('.recurring-list .paused').length`);
+  check('pausing a recurring charge works', r.value === pausedBefore + 1, `was ${pausedBefore}, now ${r.value}`);
+  await evalJs(`(() => { const b = document.querySelector('[data-action="pay-bill"]'); if (b) b.click(); return 'ok'; })()`);
   await sleep(400);
   r = await evalJs(`document.body.innerText.includes('Bill marked as paid')`);
   check('marking a bill paid works', r.value === true);
@@ -206,13 +250,13 @@ async function main() {
   check('export/import controls exist', r.value === true);
 
   // --- phone layout ------------------------------------------------------------------
-  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url: BASE + '/#/transactions' });
   await sleep(1200);
   r = await evalJs(`document.documentElement.scrollWidth <= 391`);
   check('phone layout has no horizontal overflow', r.value === true);
-  r = await evalJs(`getComputedStyle(document.querySelector('.sidebar')).position === 'static'`);
-  check('sidebar stacks on phone', r.value === true);
+  r = await evalJs(`getComputedStyle(document.querySelector('.tabs')).overflowX === 'auto'`);
+  check('tab nav scrolls on phone', r.value === true);
 
   // --- console / network hygiene ------------------------------------------------------
   check('zero console errors across all pages', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
@@ -220,23 +264,23 @@ async function main() {
   check('zero external network requests', externalRequests.length === 0, externalRequests.slice(0, 3).join(' | '));
 
   // --- screenshots (from a pristine seed: wipe the test edits first) --------
-  mkdirSync('/home/hatch/workspace/makefun/budget-site-02/screenshots', { recursive: true });
+  mkdirSync('/home/hatch/workspace/makefun/budget-site-03/screenshots', { recursive: true });
   await evalJs(`localStorage.clear(); 'ok'`);
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
   // Full reload (a hash-only jump would keep the old in-memory state).
   await send('Page.navigate', { url: BASE + '/?fresh=1' });
   await sleep(1400);
-  await shot('/home/hatch/workspace/makefun/budget-site-02/screenshots/1-overview.jpg');
-  await send('Page.navigate', { url: BASE + '/#/budgets' });
+  await shot('/home/hatch/workspace/makefun/budget-site-03/screenshots/1-overview.jpg');
+  await send('Page.navigate', { url: BASE + '/#/plan' });
   await sleep(1200);
-  await shot('/home/hatch/workspace/makefun/budget-site-02/screenshots/2-plan.jpg');
-  await send('Page.navigate', { url: BASE + '/#/insights' });
+  await shot('/home/hatch/workspace/makefun/budget-site-03/screenshots/2-plan.jpg');
+  await send('Page.navigate', { url: BASE + '/#/reports' });
   await sleep(1200);
-  await shot('/home/hatch/workspace/makefun/budget-site-02/screenshots/3-insights.jpg');
-  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await shot('/home/hatch/workspace/makefun/budget-site-03/screenshots/3-reports.jpg');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url: BASE + '/#/transactions' });
   await sleep(1200);
-  await shot('/home/hatch/workspace/makefun/budget-site-02/screenshots/4-transactions-phone.jpg');
+  await shot('/home/hatch/workspace/makefun/budget-site-03/screenshots/4-transactions-phone.jpg');
 
   ws.close();
   chrome.kill();

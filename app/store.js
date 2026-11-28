@@ -1,228 +1,148 @@
-// KeepHouse store: the household's money, in one place.
-// Loads the demo ledger on first run, keeps every change in localStorage,
-// and answers every "how much?" question the pages ask.
+// Hearth store: the ledger in memory, saved to localStorage, and every
+// "how much?" question the pages ask. Pure data — no DOM here.
+import { buildSeed, CATEGORIES, MONTHS, monthLabel } from './seed.js';
 
-import { buildSeed, CURRENT_MONTH, CATEGORIES, INCOME_CATEGORIES } from './seed.js';
+export { CATEGORIES, MONTHS, monthLabel };
 
-export const STORAGE_KEY = 'keephouse-v2';
-export { CATEGORIES, INCOME_CATEGORIES, CURRENT_MONTH };
+const KEY = 'hearth-v3';
 
-let state = load();
+export const fmt = (n) =>
+  (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmt0 = (n) =>
+  (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
 
-function load() {
+export function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === 2 && Array.isArray(parsed.transactions)) return parsed;
+      const s = JSON.parse(raw);
+      if (s && s.version === 3 && Array.isArray(s.transactions)) return s;
     }
-  } catch (_) { /* fall through to the demo ledger */ }
+  } catch (_) {}
   const fresh = buildSeed();
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); } catch (_) {}
+  // December: the mortgage, power, water, internet and fitness are paid;
+  // the phone and insurance are still due.
+  const paidDec = { b1: true, b2: true, b3: true, b4: true, b7: true };
+  for (const b of fresh.bills) b.paid = { '2026-12': !!paidDec[b.id] };
   return fresh;
 }
 
-export function resetDemo() {
-  state = buildSeed();
-  persist();
-  return state;
+export function saveState(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (_) {}
 }
 
-export function getState() { return state; }
-
-export function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+export function resetState() {
+  localStorage.removeItem(KEY);
+  return loadState();
 }
 
-// --- dates ------------------------------------------------------------------
-export function monthKeyOf(dateStr) { return dateStr.slice(0, 7); }
-
-export function monthLabel(monthKey) {
-  const [y, m] = monthKey.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+// --- months ---------------------------------------------------------------
+export function prevMonth(ym) {
+  const i = MONTHS.indexOf(ym);
+  return MONTHS[Math.max(0, i - 1)];
+}
+export function nextMonth(ym) {
+  const i = MONTHS.indexOf(ym);
+  return MONTHS[Math.min(MONTHS.length - 1, i + 1)];
 }
 
-export function monthShort(monthKey) {
-  const [y, m] = monthKey.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short' });
+// --- queries --------------------------------------------------------------
+export const isCounted = (t) => t.type === 'expense' || t.type === 'income';
+
+export function monthTx(s, ym) {
+  return s.transactions.filter((t) => t.date.startsWith(ym) && isCounted(t));
 }
-
-export function listMonths() {
-  const keys = [...new Set(state.transactions.map((t) => monthKeyOf(t.date)))];
-  keys.sort();
-  return keys;
+export function monthIncome(s, ym) {
+  return monthTx(s, ym).filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
 }
-
-export function daysInMonth(monthKey) {
-  const [y, m] = monthKey.split('-').map(Number);
-  return new Date(y, m, 0).getDate();
+export function monthSpending(s, ym) {
+  return monthTx(s, ym).filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
 }
-
-// --- money ------------------------------------------------------------------
-export const fmt = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const fmt0 = (n) => '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
-export const fmtSigned = (n) => (n < 0 ? '−' : '+') + fmt(Math.abs(n));
-
-export function categoryOf(id) {
-  return CATEGORIES.find((c) => c.id === id) || { id, label: id, color: '#9a9a9a', kind: 'everyday' };
-}
-
-export function incomeCategoryOf(id) {
-  return INCOME_CATEGORIES.find((c) => c.id === id) || { id, label: id };
-}
-
-// --- queries ----------------------------------------------------------------
-export function txInMonth(monthKey) {
-  return state.transactions.filter((t) => monthKeyOf(t.date) === monthKey);
-}
-
-export function monthTotals(monthKey) {
-  let income = 0, expenses = 0;
-  for (const t of txInMonth(monthKey)) {
-    if (t.type === 'income') income += t.amount;
-    else expenses += t.amount;
-  }
-  return { income, expenses, remaining: income - expenses };
-}
-
-export function categorySpend(monthKey) {
-  const spend = {};
-  for (const t of txInMonth(monthKey)) {
+export function monthByCategory(s, ym) {
+  const out = {};
+  for (const t of monthTx(s, ym)) {
     if (t.type !== 'expense') continue;
-    spend[t.category] = (spend[t.category] || 0) + t.amount;
+    out[t.category] = (out[t.category] || 0) + t.amount;
   }
-  return spend;
+  return out;
 }
-
-export function budgetStatus(monthKey) {
-  const spend = categorySpend(monthKey);
-  return CATEGORIES.map((c) => {
-    const planned = state.budgets[c.id] || 0;
-    const spent = spend[c.id] || 0;
-    return { ...c, planned, spent, left: planned - spent, pct: planned ? spent / planned : 0 };
-  });
+export function budgetTotal(s) {
+  return Object.values(s.budgets).reduce((a, b) => a + b, 0);
 }
-
-export function trendSeries() {
-  return listMonths().map((mk) => {
-    const t = monthTotals(mk);
-    return { month: mk, label: monthShort(mk), income: t.income, expenses: t.expenses, saved: t.remaining };
-  });
+export function leftToSpend(s, ym) {
+  return monthIncome(s, ym) - monthSpending(s, ym);
 }
-
-export function savingsRate(monthKey) {
-  const t = monthTotals(monthKey);
-  return t.income ? t.remaining / t.income : 0;
+export function savingsRate(s, ym) {
+  const inc = monthIncome(s, ym);
+  return inc > 0 ? Math.max(0, (inc - monthSpending(s, ym)) / inc) : 0;
 }
-
-export function goalProgress(goal) {
-  const pct = goal.target ? goal.saved / goal.target : 0;
-  const left = Math.max(0, goal.target - goal.saved);
-  const monthsLeft = goal.monthly ? Math.ceil(left / goal.monthly) : null;
-  return { pct, left, monthsLeft };
+export function pace(s, ym) {
+  // How far through the month are we, and how far through the budget?
+  const now = new Date();
+  const [y, m] = ym.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const elapsed = (y === now.getFullYear() && m === now.getMonth() + 1)
+    ? Math.min(now.getDate(), days) : days;
+  const spent = monthSpending(s, ym);
+  const plan = budgetTotal(s);
+  return { elapsed, days, spent, plan, dayPct: elapsed / days, spendPct: plan ? spent / plan : 0 };
 }
-
-export function topMerchants(monthKey, limit = 5) {
-  const totals = {};
-  for (const t of txInMonth(monthKey)) {
-    if (t.type !== 'expense') continue;
-    totals[t.merchant] = (totals[t.merchant] || 0) + t.amount;
-  }
-  return Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, limit)
-    .map(([merchant, amount]) => ({ merchant, amount }));
+export function budgetsAttention(s, ym) {
+  const byCat = monthByCategory(s, ym);
+  return Object.entries(s.budgets)
+    .map(([cat, plan]) => ({ cat, plan, spent: byCat[cat] || 0, pct: plan ? (byCat[cat] || 0) / plan : 0 }))
+    .filter((b) => b.pct >= 0.85)
+    .sort((a, b) => b.pct - a.pct);
 }
-
-// --- edits ------------------------------------------------------------------
-let nextId = 1;
-export function addTransaction(tx) {
-  const row = { id: `u-${Date.now()}-${nextId++}`, ...tx };
-  state.transactions.unshift(row);
-  persist();
-  return row;
+export function upcomingBills(s, ym) {
+  return s.bills
+    .filter((b) => !b.paid[ym])
+    .sort((a, b) => a.dueDay - b.dueDay);
 }
-
-export function updateTransaction(id, patch) {
-  const row = state.transactions.find((t) => t.id === id);
-  if (!row) return null;
-  Object.assign(row, patch);
-  persist();
-  return row;
+export function recentTx(s, n = 5) {
+  return [...s.transactions].filter(isCounted).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, n);
 }
-
-export function deleteTransaction(id) {
-  state.transactions = state.transactions.filter((t) => t.id !== id);
-  persist();
-}
-
-export function setBudget(catId, amount) {
-  state.budgets[catId] = Math.max(0, Math.round(amount * 100) / 100);
-  persist();
-}
-
-export function addGoal(goal) {
-  const row = { id: `g-${Date.now()}`, saved: 0, monthly: 100, note: '', ...goal };
-  state.goals.push(row);
-  persist();
-  return row;
-}
-
-export function moveGoal(id, delta) {
-  const goal = state.goals.find((g) => g.id === id);
-  if (!goal) return null;
-  goal.saved = Math.max(0, Math.round((goal.saved + delta) * 100) / 100);
-  persist();
-  return goal;
-}
-
-export function deleteGoal(id) {
-  state.goals = state.goals.filter((g) => g.id !== id);
-  persist();
-}
-
-export function toggleBillPaid(billId) {
-  state.paidBills[billId] = !state.paidBills[billId];
-  persist();
-  return state.paidBills[billId];
-}
-
-export function billsDue(monthKey) {
-  const [, m] = monthKey.split('-').map(Number);
-  return state.bills.map((b) => ({
-    ...b,
-    dueDate: `${monthKey}-${String(b.due).padStart(2, '0')}`,
-    paid: !!state.paidBills[b.id],
-    overdue: !state.paidBills[b.id] && m === 11 && b.due <= 27,
+export function monthSeries(s) {
+  return MONTHS.map((ym) => ({
+    ym, label: monthLabel(ym).slice(0, 3),
+    income: monthIncome(s, ym), spending: monthSpending(s, ym),
   }));
 }
-
-// --- import / export ----------------------------------------------------------
-export function exportJSON() {
-  return JSON.stringify(state, null, 2);
+export function yearTotals(s) {
+  const inc = MONTHS.reduce((a, ym) => a + monthIncome(s, ym), 0);
+  const out = MONTHS.reduce((a, ym) => a + monthSpending(s, ym), 0);
+  return { income: inc, spending: out, saved: inc - out, months: MONTHS.length };
 }
-
-export function exportCSV(monthKey) {
-  const rows = [['Date', 'Merchant', 'Category', 'Type', 'Amount', 'Note']];
-  for (const t of txInMonth(monthKey)) {
-    rows.push([t.date, t.merchant, categoryOf(t.category).label, t.type, t.amount.toFixed(2), (t.note || '').replace(/"/g, '""')]);
+export function yearByCategory(s) {
+  const out = {};
+  for (const ym of MONTHS) {
+    const byCat = monthByCategory(s, ym);
+    for (const [c, v] of Object.entries(byCat)) out[c] = (out[c] || 0) + v;
   }
-  return rows.map((r) => r.map((c) => /[",]/.test(String(c)) ? `"${c}"` : c).join(',')).join('\n');
+  return Object.entries(out).sort((a, b) => b[1] - a[1]);
 }
-
-export function importRows(rows) {
-  // rows: [{date, merchant, category, amount, type, note?}]
-  let added = 0;
-  for (const r of rows) {
-    if (!r.date || !r.merchant || !Number.isFinite(+r.amount)) continue;
-    const cat = CATEGORIES.some((c) => c.id === r.category) ? r.category : 'other';
-    addTransaction({
-      date: String(r.date).slice(0, 10),
-      merchant: String(r.merchant),
-      category: cat,
-      amount: Math.abs(+r.amount),
-      type: r.type === 'income' ? 'income' : 'expense',
-      note: r.note || '',
-    });
-    added++;
+export function topPayees(s, n = 5) {
+  const out = {};
+  for (const t of s.transactions) {
+    if (t.type !== 'expense') continue;
+    out[t.merchant] = (out[t.merchant] || 0) + t.amount;
   }
-  return added;
+  return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+export function netWorth(s) {
+  // Walk the year: start where December's account balances end up, minus
+  // everything the year saved — so the line always agrees with Accounts.
+  const total = s.accounts.reduce((a, x) => a + x.balance, 0);
+  const series = [];
+  let running = total;
+  for (let i = MONTHS.length - 1; i >= 0; i--) {
+    series.unshift({ ym: MONTHS[i], value: running });
+    running -= (monthIncome(s, MONTHS[i]) - monthSpending(s, MONTHS[i]));
+  }
+  return { total, series };
+}
+export function goalProjection(g) {
+  if (g.saved >= g.target) return { months: 0, done: true };
+  const left = g.target - g.saved;
+  return { months: Math.ceil(left / Math.max(1, g.monthly)), done: false };
 }

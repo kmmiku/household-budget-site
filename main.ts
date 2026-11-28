@@ -1,4 +1,4 @@
-// KeepHouse entry program (Node 22, standard library only).
+// Hearth entry program (Node 22, standard library only).
 // The site is plain static files under app/ — no build step, no network.
 // This program hands it in: it copies app/ and screenshots/ from beside
 // this file to /output and writes /output/dossier.json, the summary the
